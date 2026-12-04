@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Elements,
   PaymentElement,
@@ -12,7 +12,8 @@ import type { Stripe } from "@stripe/stripe-js";
 
 import { GuestPolicyAcceptance } from "@/components/GuestPolicyAcceptance";
 import { GuestVerification } from "@/components/GuestVerification";
-import { TurnstileWidget } from "@/components/TurnstileWidget";
+import { TurnstileWidget, type BookingSecurityHandle } from "@/components/TurnstileWidget";
+import { saveCheckoutResume, clearCheckoutResume } from "@/lib/bookings/browser-checkout-resume";
 import styles from "./GuestCheckout.module.css";
 
 type PropertySummary = {
@@ -113,14 +114,14 @@ function persistCheckoutInUrl(
   const url = new URL(window.location.href);
   url.searchParams.set("reservationId", reservationId);
   url.searchParams.set("checkoutToken", checkoutToken);
-  window.history.replaceState({}, "", url.toString());
+  window.history.replaceState(window.history.state, "", url.toString());
 }
 
 function clearCheckoutFromUrl() {
   const url = new URL(window.location.href);
   url.searchParams.delete("reservationId");
   url.searchParams.delete("checkoutToken");
-  window.history.replaceState({}, "", url.toString());
+  window.history.replaceState(window.history.state, "", url.toString());
 }
 
 function confirmedUrl(
@@ -186,6 +187,7 @@ function StripePaymentForm({
       return;
     }
 
+    clearCheckoutResume();
     window.location.assign(returnUrl);
   }
 
@@ -272,22 +274,22 @@ export function GuestCheckout({
   const [holdSecondsLeft, setHoldSecondsLeft] = useState<number | null>(null);
   const [verificationComplete, setVerificationComplete] = useState(false);
   const [policyComplete, setPolicyComplete] = useState(false);
-  const [turnstileToken, setTurnstileToken] = useState("");
-  const [turnstileReset, setTurnstileReset] = useState(0);
-  const handleTurnstileToken = useCallback((token: string) => {
-    setTurnstileToken(token);
-  }, []);
+  const securityRef = useRef<BookingSecurityHandle | null>(null);
+  const submittingHold = useRef(false);
+  const [resuming, setResuming] = useState(Boolean(initialReservationId && initialCheckoutToken));
+  const [resumeFailed, setResumeFailed] = useState(false);
 
   const resetExpiredCheckout = useCallback((message?: string) => {
+    clearCheckoutResume();
     clearCheckoutFromUrl();
+    setResuming(false);
+    setResumeFailed(false);
     setHold(null);
     setClientSecret(null);
     setPaymentStripePromise(null);
     setVerificationComplete(false);
     setPolicyComplete(false);
     setHoldSecondsLeft(null);
-    setTurnstileToken("");
-    setTurnstileReset((value) => value + 1);
     setError(
       message ||
         "Your hold expired. Your details are still here—confirm the dates and continue again.",
@@ -321,6 +323,7 @@ export function GuestCheckout({
         paymentResponse.ok &&
         paymentPayload.reservationStatus === "CONFIRMED"
       ) {
+        clearCheckoutResume();
         window.location.replace(
           confirmedUrl(
             targetHold.reservationId,
@@ -349,6 +352,7 @@ export function GuestCheckout({
       }
 
       if (paymentPayload.paymentIntentStatus === "succeeded") {
+        clearCheckoutResume();
         window.location.replace(
           confirmedUrl(
             targetHold.reservationId,
@@ -401,6 +405,8 @@ export function GuestCheckout({
     let cancelled = false;
 
     async function resumeExistingReservation() {
+      setResuming(true);
+      setResumeFailed(false);
       setBusy(true);
       setError(null);
 
@@ -412,17 +418,24 @@ export function GuestCheckout({
           { cache: "no-store" },
         );
 
-        const statusPayload = await statusResponse.json();
+        const statusPayload = await statusResponse.json().catch(() => null);
+        if (cancelled) return;
 
-        if (!statusResponse.ok) {
+        if ((statusResponse.status === 403 && statusPayload?.error === "Booking access could not be verified.") ||
+            (statusResponse.status === 404 && statusPayload?.error === "Reservation not found.")) {
+          resetExpiredCheckout("This reservation link could not be reopened. Recheck availability to start again.");
+          return;
+        }
+        if (!statusResponse.ok || !statusPayload) {
           throw new Error(
-            statusPayload.error || "Unable to recover this booking.",
+            statusPayload?.error || "Unable to recover this booking.",
           );
         }
 
         const status = statusPayload as BookingStatus;
 
         if (status.status === "CONFIRMED") {
+          clearCheckoutResume();
           window.location.replace(
             confirmedUrl(
               reservationId,
@@ -430,6 +443,11 @@ export function GuestCheckout({
               status.confirmationCode,
             ),
           );
+          return;
+        }
+
+        if (status.status === "CANCELLED") {
+          resetExpiredCheckout("This reservation was cancelled. Recheck availability to start a new booking.");
           return;
         }
 
@@ -469,6 +487,7 @@ export function GuestCheckout({
         }
       } catch (resumeError) {
         if (!cancelled) {
+          setResumeFailed(true);
           setError(
             resumeError instanceof Error
               ? resumeError.message
@@ -476,7 +495,7 @@ export function GuestCheckout({
           );
         }
       } finally {
-        if (!cancelled) setBusy(false);
+        if (!cancelled) { setResuming(false); setBusy(false); }
       }
     }
 
@@ -490,6 +509,10 @@ export function GuestCheckout({
     initialCheckoutToken,
     resetExpiredCheckout,
   ]);
+
+  useEffect(() => {
+    if (hold?.holdExpiresAt) saveCheckoutResume(hold.holdExpiresAt);
+  }, [hold?.holdExpiresAt, hold?.reservationId]);
 
   useEffect(() => {
     if (!hold?.holdExpiresAt) {
@@ -533,10 +556,18 @@ export function GuestCheckout({
   }, [checkIn, checkOut]);
 
   async function createHold() {
+    if (submittingHold.current || resuming || resumeFailed) return;
+    submittingHold.current = true;
     setBusy(true);
     setError(null);
 
     try {
+      const turnstileToken = turnstileSiteKey
+        ? await securityRef.current?.requestToken()
+        : null;
+      if ((turnstileSiteKey || !testMode) && !turnstileToken) {
+        throw new Error("The security check is unavailable. Please retry it before reserving.");
+      }
       const holdResponse = await fetch("/api/booking/hold", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -555,12 +586,15 @@ export function GuestCheckout({
         }),
       });
 
-      const holdPayload = await holdResponse.json();
+      const holdPayload = await holdResponse.json().catch(() => null);
 
       if (!holdResponse.ok) {
-        throw new Error(holdPayload.error || "Unable to hold these dates.");
+        throw new Error(holdPayload?.error || "Unable to hold these dates. Please try again.");
       }
 
+      if (!holdPayload?.reservationId || !holdPayload?.checkoutToken || !holdPayload?.holdExpiresAt) {
+        throw new Error("The booking response was incomplete. Please try again.");
+      }
       const nextHold = holdPayload as Hold;
 
       persistCheckoutInUrl(
@@ -568,20 +602,20 @@ export function GuestCheckout({
         nextHold.checkoutToken,
       );
 
+      saveCheckoutResume(nextHold.holdExpiresAt);
       setVerificationComplete(false);
       setPolicyComplete(false);
       setClientSecret(null);
       setPaymentStripePromise(null);
       setHold(nextHold);
     } catch (requestError) {
-      setTurnstileToken("");
-      setTurnstileReset((value) => value + 1);
       setError(
         requestError instanceof Error
           ? requestError.message
           : "Unable to start checkout.",
       );
     } finally {
+      submittingHold.current = false;
       setBusy(false);
     }
   }
@@ -656,11 +690,13 @@ export function GuestCheckout({
           </p>
         ) : null}
 
-        {busy &&
-        initialReservationId &&
-        initialCheckoutToken &&
-        !hold ? (
+        {resuming && !hold ? (
           <p>Recovering your booking…</p>
+        ) : resumeFailed && !hold ? (
+          <div className={styles.error}>
+            <p>{error || "We could not load your existing reservation."}</p>
+            <button type="button" className="button button-full" onClick={() => window.location.reload()}>Retry loading your reservation</button>
+          </div>
         ) : hold && !clientSecret ? (
           <>
             <div className={styles.holdNotice}>
@@ -847,8 +883,7 @@ export function GuestCheckout({
             {turnstileSiteKey ? (
               <TurnstileWidget
                 siteKey={turnstileSiteKey}
-                resetSignal={turnstileReset}
-                onToken={handleTurnstileToken}
+                tokenRequestRef={securityRef}
               />
             ) : testMode ? (
               <small>Security verification is bypassed in this test environment.</small>
@@ -864,8 +899,7 @@ export function GuestCheckout({
                 !guestEmail.trim() ||
                 !guestPhone.trim() ||
                 !checkIn ||
-                !checkOut ||
-                (Boolean(turnstileSiteKey) && !turnstileToken)
+                !checkOut
               }
             >
               {busy ? "Reserving your dates…" : "Reserve these dates"}

@@ -98,11 +98,22 @@ export async function verifyBookingTurnstile(input: {
       errorCodes: result["error-codes"] ?? [],
     });
 
-    return {
-      success: false,
-      error: "The security check expired or could not be verified. Try again.",
-      codes: result["error-codes"] ?? [],
-    } as const;
+    // The existing booking telemetry stores this public error message. Make
+    // different failure categories identifiable without exposing a token,
+    // secret, raw provider data, or weakening hostname/action validation.
+    const codes = result["error-codes"] ?? [];
+    const error = !result.success && codes.includes("timeout-or-duplicate")
+      ? "The security check expired or was already used. Select Reserve these dates again for a fresh check."
+      : (!result.success && codes.some(code => code === "invalid-input-secret" || code === "missing-input-secret"))
+        ? "The booking security service is not configured correctly. Please contact support."
+        : result.success && actionMismatch
+          ? "The booking security action could not be verified. Please contact support."
+          : result.success && hostnameMismatch
+            ? "The booking security domain could not be verified. Please contact support."
+            : codes.includes("internal-error")
+              ? "The booking security service is temporarily unavailable. Please try again."
+              : "The security check was not accepted. Select Reserve these dates again to retry.";
+    return { success: false, error, codes } as const;
   }
 
   console.info("[checkout security] Turnstile verified", {

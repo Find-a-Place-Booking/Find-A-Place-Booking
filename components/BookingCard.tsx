@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { track } from "@vercel/analytics";
 
 import { AvailabilityDatePicker } from "@/components/AvailabilityDatePicker";
+import { getCheckoutResume } from "@/lib/bookings/browser-checkout-resume";
 
 import styles from "./BookingCardEnhancements.module.css";
 
@@ -72,6 +73,14 @@ export function BookingCard({
   testMode,
 }: Props) {
   const router = useRouter();
+  const [resumeHref, setResumeHref] = useState<string | null>(null);
+  useEffect(() => {
+    const refresh = () => setResumeHref(getCheckoutResume(slug));
+    refresh();
+    window.addEventListener("pageshow", refresh);
+    const timer = window.setInterval(refresh, 15_000);
+    return () => { window.removeEventListener("pageshow", refresh); window.clearInterval(timer); };
+  }, [slug]);
   const [checkIn, setCheckIn] = useState("");
   const [checkOut, setCheckOut] = useState("");
   const [guests, setGuests] = useState(1);
@@ -411,12 +420,23 @@ export function BookingCard({
         </strong>
       </div>
 
+      {resumeHref ? (
+        <div className={styles.chooseDatesPrompt}>
+          <strong>You have a reservation in progress.</strong>
+          <span>Continue your existing checkout to keep your selected dates.</span>
+          <button className="button button-full" type="button" onClick={() => window.location.assign(resumeHref)}>Continue your reservation</button>
+        </div>
+      ) : null}
+
       <AvailabilityDatePicker
         unitId={unitId}
         minimumStayNights={minimumStayNights}
         checkIn={checkIn}
         checkOut={checkOut}
         onChange={(dates) => {
+          // Do not strand the reserve button in a checking state when the
+          // calendar emits the same selected range again.
+          if (dates.checkIn === checkIn && dates.checkOut === checkOut) return;
           setEstimate(null);
           setEstimateUnavailable(false);
           setDateVerification("checking");
@@ -540,6 +560,7 @@ export function BookingCard({
         className="button button-full"
         type="button"
         disabled={
+          Boolean(resumeHref) ||
           !checkIn ||
           !checkOut ||
           !["valid", "fallback"].includes(dateVerification)

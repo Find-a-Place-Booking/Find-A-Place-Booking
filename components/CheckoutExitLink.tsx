@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { useState } from "react";
+import { clearCheckoutResume } from "@/lib/bookings/browser-checkout-resume";
 
 export function CheckoutExitLink({
   href,
@@ -25,7 +26,7 @@ export function CheckoutExitLink({
       const timeout = window.setTimeout(() => controller.abort(), 4_000);
 
       try {
-        await fetch("/api/booking/release", {
+        const releaseResponse = await fetch("/api/booking/release", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ reservationId, checkoutToken }),
@@ -34,6 +35,7 @@ export function CheckoutExitLink({
           keepalive: true,
           signal: controller.signal,
         });
+        if (releaseResponse.ok) clearCheckoutResume();
       } catch {
         // The server-side hold timer remains the fail-safe if release cannot
         // complete before navigation.

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { clearCheckoutResume } from "@/lib/bookings/browser-checkout-resume";
 
 export function CheckoutBrandExit() {
   const [leaving, setLeaving] = useState(false);
@@ -18,7 +19,7 @@ export function CheckoutBrandExit() {
       const timeout = window.setTimeout(() => controller.abort(), 4_000);
 
       try {
-        await fetch("/api/booking/release", {
+        const releaseResponse = await fetch("/api/booking/release", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -31,6 +32,7 @@ export function CheckoutBrandExit() {
           keepalive: true,
           signal: controller.signal,
         });
+        if (releaseResponse.ok) clearCheckoutResume();
       } catch {
         // The hold is released before the email is attempted. If the request
         // is interrupted while email is sending, the cron fallback is already
