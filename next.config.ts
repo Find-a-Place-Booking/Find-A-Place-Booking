@@ -1,8 +1,6 @@
 import type { NextConfig } from "next";
 import { createHash, randomUUID } from "node:crypto";
 
-// A public, opaque identifier baked into both client and server bundles.
-// A new Vercel deployment gets a new identifier, even for a redeployed commit.
 const deploymentIdentity = process.env.VERCEL_DEPLOYMENT_ID || process.env.VERCEL_URL;
 const webAppRelease = process.env.NODE_ENV === "development"
   ? "local-development"
@@ -17,20 +15,12 @@ const nextConfig: NextConfig = {
   },
   images: {
     remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "thumb.wikimedia.org",
-      },
-      {
-        protocol: "https",
-        hostname: "upload.wikimedia.org",
-      },
+      { protocol: "https", hostname: "thumb.wikimedia.org" },
+      { protocol: "https", hostname: "upload.wikimedia.org" },
     ],
   },
   experimental: {
     serverActions: {
-      // Host images are accepted up to 3 MB in the action itself. The
-      // multipart request needs a little headroom beyond the file bytes.
       bodySizeLimit: "4mb",
     },
   },
@@ -42,12 +32,13 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "DENY" },
-          // Do not globally disable camera access. Stripe Identity's document
-          // + selfie flow needs to be able to request camera permission from
-          // the guest. Microphone/geolocation remain disabled platform-wide.
           { key: "Permissions-Policy", value: "microphone=(), geolocation=()" },
         ],
       },
+      ...["/host-agreement", "/terms", "/cancellation-policy", "/privacy"].map((source) => ({
+        source,
+        headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }],
+      })),
     ];
   },
 };

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { BedTypeCounts } from "@/components/onboarding/BedTypeCounts";
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -81,6 +82,14 @@ export function PropertyEditor({
     setSaveTone("dirty");
     setMessage("Unsaved property changes.");
   }
+
+  function updateBedConfiguration(next: { json: string; total: number }) {
+    setForm((current) => ({ ...current, bedConfiguration: next.json, beds: String(next.total) }));
+    setSaveTone("dirty");
+    setMessage("Unsaved property changes.");
+  }
+
+  const hasDetailedBeds = Boolean(form.bedConfiguration && form.bedConfiguration !== "[]");
 
   function toggle(
     item: string,
@@ -552,10 +561,12 @@ export function PropertyEditor({
                 />
               </label>
               <label>
-                <span>Beds</span>
+                <span>Total beds</span>
                 <input
                   type="number"
                   min="0"
+                  max="200"
+                  readOnly={hasDetailedBeds}
                   value={form.beds || ""}
                   onChange={(event) =>
                     update("beds", event.target.value)
@@ -574,6 +585,14 @@ export function PropertyEditor({
                   }
                 />
               </label>
+              <div className="full">
+                <BedTypeCounts
+                  value={form.bedConfiguration || ""}
+                  legacyTotal={Number(form.beds) || 0}
+                  onChange={updateBedConfiguration}
+                />
+                <small>Optional: specify each bed size. The total updates automatically when you add quantities. Save the property to publish your changes.</small>
+              </div>
               <label className="checkline full">
                 <input
                   type="checkbox"

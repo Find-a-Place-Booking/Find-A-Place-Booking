@@ -88,6 +88,7 @@ type EditableUnitRow = {
   max_guests: number | null;
   bedrooms: number | null;
   beds: number | null;
+  bed_configuration: unknown;
   bathrooms: number | null;
   minimum_stay_nights: number;
   check_in: string | null;
@@ -214,7 +215,7 @@ export async function getHostProperties(): Promise<HostPropertySummary[]> {
 
 export async function getHostPropertyBySlug(requestedSlug: string): Promise<PropertyEditorRecord | null> {
   const { supabase } = await requireHostProfile();
-  const unitSelect = "id,property_id,name,slug,max_guests,bedrooms,beds,bathrooms,minimum_stay_nights,check_in,checkout,cancellation_policy";
+  const unitSelect = "id,property_id,name,slug,max_guests,bedrooms,beds,bed_configuration,bathrooms,minimum_stay_nights,check_in,checkout,cancellation_policy";
   let { data: rawUnit } = await supabase.from("property_units").select(unitSelect).eq("slug", requestedSlug).maybeSingle();
   let unit = rawUnit as EditableUnitRow | null;
 
@@ -228,6 +229,9 @@ export async function getHostPropertyBySlug(requestedSlug: string): Promise<Prop
     }
   }
   if (!unit) return null;
+  if (!Array.isArray(unit.bed_configuration)) {
+    throw new Error("Unable to load sleeping arrangements. Refresh before editing.");
+  }
 
   const unitId = unit.id;
   const propertyId = unit.property_id;
@@ -322,6 +326,8 @@ export async function getHostPropertyBySlug(requestedSlug: string): Promise<Prop
       maxGuests: unit.max_guests?.toString() ?? "",
       bedrooms: unit.bedrooms?.toString() ?? "",
       beds: unit.beds?.toString() ?? "",
+      bedConfiguration: JSON.stringify(unit.bed_configuration),
+      __bedUnitId: unitId,
       bathrooms: unit.bathrooms?.toString() ?? "",
       minStay: unit.minimum_stay_nights?.toString() ?? "1",
       checkIn: typeof unit.check_in === "string" ? unit.check_in.slice(0, 5) : "",
