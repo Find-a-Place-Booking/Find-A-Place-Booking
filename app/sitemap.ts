@@ -13,6 +13,7 @@ const staticRoutes: Array<{
 }> = [
   { path: "/", priority: 1, changeFrequency: "daily" },
   { path: "/stays", priority: 0.95, changeFrequency: "daily" },
+  { path: "/deals", priority: 0.85, changeFrequency: "daily" },
   { path: "/destinations", priority: 0.85, changeFrequency: "monthly" },
   { path: "/experiences", priority: 0.8, changeFrequency: "weekly" },
   { path: "/host-profiles", priority: 0.8, changeFrequency: "weekly" },
