@@ -1,1 +1,85 @@
-.wrap{padding-block:12px;min-width:0}.promo{box-sizing:border-box;display:flex;align-items:center;gap:14px;padding:14px 18px;background:#173b32;color:#fff9e9;border:1px solid #d2b779;border-radius:12px}.promo img{flex:none;border-radius:50%;border:1px solid #d2b779;object-fit:contain}.copy{flex:1;min-width:0;overflow-wrap:anywhere}.copy>span{display:block;font-size:.69rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#f2d89a}.copy strong{display:block;font-size:1rem;line-height:1.35;color:#fff9e9}.copy p{font-size:.82rem;line-height:1.4;color:#f4ead4;margin:3px 0 0}.link{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:7px;text-decoration:none;background:#f5e6c1;color:#173b32!important;font-weight:700;font-size:.85rem;border-radius:7px;padding:11px 15px;min-height:44px}.link:focus-visible{outline:3px solid #fff;outline-offset:3px}@media(max-width:600px){.promo{display:grid;grid-template-columns:48px minmax(0,1fr);gap:10px;padding:12px}.link{grid-column:1/-1;width:100%}.copy strong{font-size:.95rem}.copy p{font-size:.8rem}}
+/* Isolated homepage promotion. The marketplace global img rule sets width:100%;
+   explicitly constrain the mark so it cannot consume the banner's text column. */
+.wrap {
+  padding-block: 12px;
+  min-width: 0;
+}
+.promo {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+  padding: 14px 18px;
+  background: #173b32;
+  color: #fff9e9;
+  border: 1px solid #d2b779;
+  border-radius: 12px;
+}
+.promo > img {
+  display: block;
+  box-sizing: border-box;
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  max-width: 48px;
+  min-height: 48px;
+  max-height: 48px;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  border: 1px solid #d2b779;
+  object-fit: contain;
+  background: #12100e;
+}
+.copy { min-width: 0; overflow-wrap: break-word; }
+.copy > span {
+  display: block;
+  margin: 0 0 3px;
+  font-size: .69rem;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: #f2d89a;
+}
+.copy > strong {
+  display: block;
+  font-size: 1rem;
+  line-height: 1.35;
+  color: #fff9e9;
+}
+.copy > p {
+  font-size: .82rem;
+  line-height: 1.4;
+  color: #f4ead4;
+  margin: 3px 0 0;
+}
+.link {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  text-decoration: none;
+  text-align: center;
+  background: #f5e6c1;
+  color: #173b32 !important;
+  font-weight: 700;
+  font-size: .85rem;
+  line-height: 1.35;
+  border-radius: 7px;
+  padding: 11px 15px;
+  min-height: 44px;
+  min-width: 0;
+  max-width: 100%;
+}
+.link:hover { background: #fff0cd; }
+.link:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+@media (max-width: 700px) {
+  .promo { grid-template-columns: 48px minmax(0, 1fr); gap: 10px; padding: 12px; }
+  .link { grid-column: 1 / -1; width: 100%; }
+  .copy > strong { font-size: .95rem; }
+  .copy > p { font-size: .8rem; }
+}
