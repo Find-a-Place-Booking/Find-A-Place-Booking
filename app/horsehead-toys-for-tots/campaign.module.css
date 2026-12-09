@@ -51,3 +51,9 @@
   .page .heroCopy { padding: 20px 16px; }
   .page .heroCopy h1 { font-size: 1.9rem; }
 }
+
+/* Dedicated campaign ticket actions; no marketplace checkout styles. */
+.page .ticketOptions > div { min-width: 0; align-content: start; gap: 6px; }
+.page .ticketBuy { display: flex; align-items: center; justify-content: center; text-align: center; min-height: 44px; width: 100%; min-width: 0; margin-top: 8px; padding: 10px 8px; color: #fff9e9; background: #173b32; border: 1px solid #173b32; border-radius: 7px; font-size: .9rem; font-weight: 700; line-height: 1.35; text-decoration: none; overflow-wrap: normal; }
+.page .ticketBuy:hover { background: #254d40; border-color: #254d40; }
+@media(max-width: 400px) { .page .ticketOptions { grid-template-columns: minmax(0,1fr); } }

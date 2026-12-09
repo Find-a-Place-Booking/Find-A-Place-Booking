@@ -1,0 +1,13 @@
+# Horsehead Christmas campaign — hosted ticket links
+
+Apply this overlay to the current Find A Place Booking repository, preserving the included paths. No database migration, new environment variable, Stripe SDK changes, or booking changes are required.
+
+The two URLs supplied by the organizer are mapped in the order supplied: one ticket $10; three tickets $25. Verify the actual hosted checkout product, amount, currency, connected merchant, fees and tax settings in Scott's live Stripe dashboard before publishing. No payment was attempted or verified here.
+
+After deploying, open `/admin/campaigns/horsehead-toys-for-tots`. The production campaign was public but its exact deadline confirmation was unchecked at inspection. Confirm the existing Central Time deadline (12:00 AM December 14, 2026, ending December 13) if correct, and save. Once the campaign is public, its deadline is confirmed and the server clock is in the window, the ticket buttons appear. The free giveaway remains separately configured and disabled by default.
+
+Public ticket buttons open `/horsehead-toys-for-tots/tickets/one` or `/horsehead-toys-for-tots/tickets/three` and the server redirects to the exact supplied hosted link after checking current campaign status. Outside the approved window or if database access fails, the server redirects back to the campaign without opening checkout. Invalid package paths return 404. Redirect responses are uncached. Archiving/hiding also disables both platform links.
+
+IMPORTANT: Scott must deactivate the two original Stripe Payment Links at the cutoff; the campaign server cannot close directly shared Stripe URLs or already-open checkout sessions. Confirm the handling of late payments with the organizer. Paid entry reconciliation is in Scott's Stripe dashboard and is NOT added to the separate free-entry giveaway draw. No Find A Place booking commissions or lodging taxes are calculated by these routes; actual checkout taxes/fees depend on Scott's Stripe settings.
+
+Verification performed: all 12 campaign and hosted-link tests passed using Node/TypeScript with mocked campaign access for route tests. The four existing edited source files were checked against their current GitHub blob hashes (three edited existing source files and the original campaign helper, which remains unchanged). Full Next.js production build, live deployment, visual browser validation, hosted checkout amounts, and real payment processing were not verified. Run the existing repository build and relevant QA suites after applying this overlay. `node --test tests/horsehead-campaign.test.cjs tests/horsehead-paid-tickets.test.cjs` runs the focused tests with the repository's TypeScript dependency installed.
