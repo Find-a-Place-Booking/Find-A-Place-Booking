@@ -1,0 +1,44 @@
+# Horsehead Lake Lodge — Christmas 2026 campaign overlay
+
+## Target
+- Find-a-Place-Booking/Find-A-Place-Booking, `main`, inspected commit `d8b4690ad74f763217346760f692a2f46473c6c4`.
+- Public route `/horsehead-toys-for-tots`; admin route `/admin/campaigns/horsehead-toys-for-tots` (also linked from existing desktop/mobile admin nav).
+- Production Supabase project was inspected read-only. Nothing has been deployed or migrated.
+
+## Apply and review — December 9 revision
+1. Extract this complete replacement overlay over the repository root (not inside a new directory). Main was checked again at `d8b4690ad74f763217346760f692a2f46473c6c4`; the original `app/page.tsx` matched blob `4f4563d340c8d257fd0ae41267cbaed4476c5f1c` before adding just the campaign import, Suspense import and banner after the search band. Review if main has moved. The two admin navigation files are also existing files.
+2. Apply `supabase/migrations/20261208033000_horsehead_christmas_campaign.sql` through your usual migration workflow, first in staging. The production database was checked again on December 9 and the campaign table did not exist. This is a revised initial migration, not an additional migration for a database that already ran version one. Do not run twice. Three RLS-enabled service-only tables; seeds one **public informational campaign** with both entry routes off. No changes to lodging.
+3. Run `npm run typecheck`, `npm run build`, `node --test tests/horsehead-campaign.test.cjs`, and existing booking regression suites. Deploy preview first. Verify the public page, banner, admin and existing checkout before production push.
+4. The supplied official campaign poster is bundled as a cropped original asset (not generated). The emblem is extracted from the same poster. Additional privately uploaded property images are optional, and require explicit administrator approval. Review and confirm the campaign information and official charity link. The gift wrap locations and supply list are from the lodge's supplied copy. The public poster includes historic advertised prices; the page explicitly indicates that no online raffle ticket purchases are available. No Venmo payment directions, payment links, or payment handling are present.
+5. The homepage banner appears only for public campaigns within the start/end window. It is isolated behind Suspense; missing campaign data hides the banner instead of breaking the homepage. Admin saves revalidate the homepage and campaign. After the deadline the banner disappears while the page stays available for results. Page metadata explicitly requests noindex, including for Googlebot; keep it out of any manually maintained sitemap.
+6. Default start: December 7 at 00:00 CT. Provisional cutoff: end of December 13 (December 14 00:00 CT / 06:00 UTC), drawing December 14. Exact deadline requires organizer confirmation before participation. Public information remains visible even though entry is disabled.
+7. Scott's profile is onboarding with a draft Waterfall Cabin Three; its public URL is not yet available. The lodge website is linked until a published property with an active primary unit exists. Do not publish a listing just for the campaign.
+8. In the admin dashboard select Christmas campaign to edit content, confirm dates, approve additional images, add organizer-reported totals/results, or archive. Archiving hides both campaign and homepage promo. Online paid entries remain unavailable; any future paid implementation requires documented legal authorization and explicit processor approval, independent of lodging checkout.
+
+## Optional free-entry giveaway (OFF by default)
+Only activate if the organizer has approved a separately lawful, genuinely free giveaway with official rules, eligibility, prize redemption restrictions, privacy and retention terms, no donation advantage, and a drawing method. Obtain appropriate review before publishing rules. This is not a conversion or replacement of paid tickets. The admin must confirm the exact deadline, enter the official rules, attest approval and enable the free giveaway. No payment code exists. Keep paid raffle sales disabled unless separately legally authorized and processor-approved, then develop and review any future dedicated solution; do not use ordinary lodging checkout or donation links for tickets.
+
+Free entry uses separate email codes, not host accounts or booking verification. Requires these environment values (server secrets except the existing public site key):
+- `HORSEHEAD_CAMPAIGN_RESEND_API_KEY` — separately scoped Resend API key
+- `HORSEHEAD_CAMPAIGN_FROM_EMAIL` — verified sender (e.g. configured Find A Place sender; do not guess)
+- `HORSEHEAD_CAMPAIGN_CODE_SECRET` — random secret of at least 32 characters (generate securely; do not commit)
+- existing `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`
+- optional `HORSEHEAD_CAMPAIGN_TURNSTILE_HOSTNAME` — exact trusted hostname; defaults to `www.findaplacebooking.com`. Set explicitly for preview testing. Confirm Turnstile allows that hostname.
+
+An unavailable configuration prevents enabling and rendering free entry. Test real email delivery and CAPTCHA on preview before enabling. Codes are eight digits, HMAC-protected, expire after 10 minutes or at cutoff, with five verification attempts and rate limits. One accepted entry per normalized verified email. Eligibility/one-entry-per-person rules require organizer oversight; email verification alone cannot prove distinct human identity. Terms, prize and dates lock after the first verified entry; changes before then advance the rule version, invalidating old challenges. The server checks visibility, approval, start/end and rule version atomically. Draw is administrator-triggered on or after the Central Time drawing date and cutoff, uses randomized selection across verified entries, and persists the result once. Contact information stays private; publish results only with consent. If eligibility is disputed, stop and follow reviewed official rules rather than silently rerolling. No donation amount or payment data enters the drawing pool. Set an approved retention/deletion procedure for participant emails and expired challenges; archiving is not deletion.
+
+## QA completed in this environment
+- Repository main and exact homepage base blob checked. Only the promo import, Suspense import and one banner insertion changed the homepage. Existing admin protections retained.
+- Production database checked read-only; no campaign table present. The previous investigation confirmed 20/20 lodge photo objects and host avatar; those photos have not been visually approved. The supplied flyer is the only default artwork.
+- Eight focused Node tests passed, including new public seed, noindex, disabled online ticketing, promotion expiry/visibility/error isolation, deadline, security and source parsing tests.
+- The GitHub connector rejected creating a branch (403 Resource not accessible by integration); the container cannot resolve github.com. No source changes or migration have been applied to production. Full Next.js typecheck/build and real booking/payment regression remain to be run in the complete repository. Isolated fixtures are not proof of live behavior.
+
+## Required preview acceptance tests (before public release)
+- Verify draft and archived routes return 404, published page and banner load, closed page retains results with no entry forms, and the homepage promotion is hidden.
+- Verify unauthenticated/non-operations admin cannot access admin page/actions. Ensure anon/authenticated database roles cannot read or call campaign tables/RPCs.
+- Verify actual logo/photos and attribution, exact wrap drive instructions, direct official charity destination, host profile link when it becomes public, mobile/desktop and keyboard usability.
+- On staging only, test free-entry approval off, missing configuration, CAPTCHA failure, email delivery and code expiry, wrong code, duplicate email, stale rules, deadline exactly, concurrent confirm, draw once, and archive/reopen behavior. Ensure no campaign request reaches booking API or Stripe. Do not send live raffle transactions.
+- Run existing booking regression suites, open a published unrelated listing, check availability and estimate, and test booking/payment in an isolated test environment. Do not charge a real card for verification. Confirm normal checkout flow, fee/tax calculations, reservation creation, payment webhooks and host payouts remain unchanged.
+
+## Rollback
+Switch visibility to Archived to remove the public page without deleting data. Revert the overlay files/nav changes if needed. Do not drop campaign tables containing real entries or results; preserve them according to approved retention requirements. Ordinary lodging tables and checkout files were not modified.

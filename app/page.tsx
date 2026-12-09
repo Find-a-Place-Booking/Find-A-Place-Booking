@@ -6,6 +6,8 @@ import { DeferredStayMap } from "@/components/DeferredStayMap";
 import { FindAPlacePartnerMap } from "@/components/FindAPlacePartnerMap";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
+import { HorseheadChristmasPromo } from "@/components/HorseheadChristmasPromo";
+import { Suspense } from "react";
 import { PropertyCard } from "@/components/PropertyCard";
 import { TrackedLink } from "@/components/TrackedLink";
 import { SearchBar } from "@/components/SearchBar";
@@ -65,6 +67,7 @@ export default async function HomePage() {
     </div>
     <main>
       <section className="home-search-band"><div className="shell hero-search"><SearchBar /></div><div className="quick-destinations shell" aria-label="Popular destinations"><span>Popular:</span>{destinations.map(destination => <Link href={`/stays?where=${encodeURIComponent(destination.name)}`} key={destination.name} prefetch={false}>{destination.name}</Link>)}</div></section>
+      <Suspense fallback={null}><HorseheadChristmasPromo /></Suspense>
       {discountedStays.length > 0 ? <section className="marketplace-section marketplace-band" id="25-off-stays" aria-labelledby="intro-offer-heading"><div className="shell">
         <div className="section-heading marketplace-heading"><div><p className="eyebrow dark">Limited introductory offers</p><h2 id="intro-offer-heading">Save 25% on your next getaway.</h2><p>Selected stays offer 25% off lodging for their first eligible bookings. Limited redemptions; dates and availability apply.</p></div><TrackedLink className="under-link" href="/deals" prefetch={false} eventName="collection_click" eventData={{collection:"25% off",surface:"home_intro_offers"}}>See all {discountedStays.length} offers →</TrackedLink></div>
         <div className="home-property-grid">{discountedStays.slice(0, 4).map(property => <PropertyCard key={property.slug} property={property} surface="home_intro_offers" />)}</div>
