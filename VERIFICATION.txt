@@ -1,0 +1,11 @@
+FINAL QA — 2026-12-11 — v2 staging candidate
+PASS: 5 local Python tests (overlay check/apply on synthetic anchors, changed-source refusal, conflicting new-file refusal, SQL lexical balance, safety checks).
+PASS: 9 Node tests of actual transpiled membership/fallback helper with mocked database responses.
+PASS: 3 new TypeScript/TSX files transpile without syntax diagnostics (not a full typecheck).
+PASS: 14 synthetic readiness SELECT cases in live PostgreSQL 17.6 (no writes): manual, healthy/missing ResNexus, wrong provider, iCal restriction, disabled/error state, missing timestamp, unmapped draft, prior-published paused member, mixed manual/external, unset, unlinked iCal.
+PASS: 12 synthetic SQL overlap SELECT cases in live PostgreSQL: sibling/unlinked, owner, external, confirmed, cancelled, check-in/out boundary, active/expired hold and payment grace.
+PASS: 20 pinned original database-function hashes and expected lock-pattern counts against production; 5 ResNexus unit predicates.
+PASS: repository main and source hashes checked against the reviewed base; original anchors checked. New payment-intent, webhook, and worker anchors checked separately.
+PASS: production inventory table/view absent; no production writes performed.
+NOT RUN: actual migration compilation/execution, staging fixture SQL, actual two-session PostgreSQL booking/concurrency tests, Stripe test checkout, real ResNexus sync/third resource coverage, complete Next.js and worker builds, post-migration RLS/advisors or load test.
+Release gate: CLOSED. No production activation. This report does not certify the migration or checkout runtime.

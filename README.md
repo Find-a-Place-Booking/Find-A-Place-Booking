@@ -1,40 +1,49 @@
-# Find A Place Booking — November 18 focused host improvements
+# Find A Place Booking — Linked Rental Configurations v2
 
-## What this overlay contains
+**Staging-tested V2 candidate. Do not deploy or enable in production until the remaining integration gates pass.**
 
-Direct **replacement and new source files**, using paths relative to the production GitHub repository `Find-a-Place-Booking/Find-A-Place-Booking`:
+**Latest verification:** see `STAGING-INTEGRATION-REPORT.md` for the December 11 database integration tests, including real simultaneous TEST-mode guest hold transactions and ResNexus import RPC tests. The older QA report and verification text are retained as historical evidence. The full application build, exact single-transaction clean migration test, Stripe provider integration and Whitetail resource coverage remain open. This replaces the earlier `FAP-linked-rental-configurations-release-candidate.zip`. It is based on main commit `8d0b49d06e446ebe5c03adcc5e2726de0c8fa53a` and the 20 function definitions inspected in production on December 11, 2026. No production records, payments, calendars or mappings have been changed.
 
-- `components/PropertyVideoManagerClient.tsx` — replacement uploader from the earlier repair, with an explicit read-before-update of the current property video, guarded state, preservation of the old file until the replacement is saved, and better error messages. The 75 MB and 60-second constraints remain intact.
-- `lib/property/catalog.ts` — 20 additional cabin/treehouse-related amenity labels (retains all existing labels and `Treehouse` type).
-- `app/admin/content/page.tsx` and `components/AdminManagedCopyEditor.tsx` — explicit preview and publish confirmation before any public-copy update. The existing server policy versioning and access permissions are retained; this is *not* a persisted drafts feature.
-- `app/host/sign-up/page.tsx` — prominent, accurate guest-paid 7% fee explanation and partner-signup clarification. Does not change signup security, captcha, passwords, or authentication code.
-- `app/host/rates/page.tsx`, `app/host/rates/[slug]/extra-fees/page.tsx`, `components/HostOptionalFeeBuilder.tsx` — dropdown-driven, blank amount form for **optional** guest extras using the existing `saveAddOn` flow. Mandatory fees and security deposits are **not** added or routed as optional extras.
-- `sql/amenity_catalog_additions.sql` — idempotent DML for the matching labels. This was **already applied** to production on November 18; do not need to run again.
-- `docs/guest-paid-fee-policy-review.md` — reviewed draft for aligning legal copy; **not published or executed**.
+## Host experience
 
-## DB changes already completed
+Open Properties → Edit property → Rental configurations. Link an existing listing, or use the existing duplicate-to-draft workflow. Confirm that both listings describe the same physical inventory. Prices, fees, guest capacity, photos, reservations and external mappings remain separate. The linked calendar is the union of overlapping blocks and reservation holds. If both listings are published, pause the additional listing first. Up to eight listings per group; merging groups requires support. A host can unlink only after all group members are hidden and all future active reservations/blocks are resolved; unlinking never deletes bookings or provider mappings.
 
-1. Saved `Saturday (6)` as a blocked check-in **and** checkout day for Melissa Barnes' published Barn House Tree Loft. Creeks Edge Cabin was already configured; both were verified as `[6]` for arrival and departure restrictions.
-2. Inserted 20 new active amenity records. Existing selections and property data were not modified.
+**Initial supported scope:** manual calendars and the existing ResNexus browser worker. Other PMS and iCal *import* integrations are not enabled for shared configurations in this candidate; their existing unlinked workflows remain unchanged. Sibling live-refresh behavior for these providers is a separate release requirement. Existing iCal exports are retained, with linked internal bookings/owner blocks included; provider-specific exports omit sibling external imports to avoid echoing another alias back to the same external system. Verify outgoing feeds on staging.
 
-## Before deployment
+## What changed from the first candidate
 
-- Back up/check the current repository revision and place these files at the exact corresponding paths, preserving the rest of the repository. `app/host/rates/page.tsx` gets a small layout wrapper for the extra-fee link; confirm it still looks clean on mobile.
-- Do not publish the proposed legal policy wording yet. `app/auth/actions.ts` still checks hardcoded policy version constants. The existing September hardcode does not match the current host agreement revision in production; that requires a paired follow-up code fix before changing more legal copy.
-- Verify Next build, typecheck, and a test account upload (new video, replace, delete; Android and iPhone), along with the no-Saturday booking quote behavior. Local TypeScript **syntax** checks passed, but a full application build and real host test were not available with the current disconnected Vercel production project.
-- No SQL migration is required for the included source overlay. The optional fee builder reuses the existing add-on DB schema. It does not add a generic mandatory fee and does not charge refundable deposits.
+- Removed organization-wide advisory locking. The original per-unit lock remains. Additional group locks apply only to linked units and are non-waiting (SQLSTATE `55P03`). Membership changes acquire all affected unit locks in sorted order using non-waiting locks and lock the relevant property/unit rows with `NOWAIT`.
+- Releasing blocks through cancellation/deletion retains the legacy unit lock; global expired-hold cleanup does not have to acquire a new group lock for cancelled blocks.
+- Corrected malformed calendar-readiness SQL; require independently healthy ResNexus resources for published linked configurations. An unmapped, never-published draft does not automatically take a live property down.
+- Added a pre-payment sibling-block check to the existing payment-intent route, as well as the hold/confirmation/change/block checks in the database. Existing payment amounts, fee snapshots, Stripe routing and payout mechanics remain unchanged.
+- Added bounded retry of the exact linked-group contention rejection to the existing Stripe confirmation webhook and ResNexus account worker (250, 500, 1000 ms). These retries operate on rolled-back database RPC calls, not charges or ambiguous network failures. Existing final error handling remains intact.
+- Added protected legacy read fallbacks. If the new read fails, confirm membership before using a single-listing query. Missing schema cache alone cannot establish legacy mode; the old readiness RPC must confirm absence of the v2 marker. Linked inventory fails closed when unverified.
+- Added guarded unlinking and kept existing property-list and mobile navigation unchanged. The new panel is hidden before activation.
+- Added installer preflight, rollback of partial file writes, and independent local tests. All original function and source hashes must match; no unrelated code is overwritten.
 
-## Melissa's remaining requirements
+## Apply the source overlay to a staging checkout
 
-- **Existing features:** checkout tasks are edited on the property dashboard and visible to confirmed guests under My Trip; holiday date-rate overrides and higher prices are already stored for both listings; `Treehouse` exists in property types; OwnerRez iCal sync on Barn House was healthy when checked.
-- **Not implemented in this overlay:** safe draft-listing duplication of amenities/rules without copying booking/calendar/payment data; separate refundable security deposit authorization/return logic; auditable e-signature acceptance for a rental agreement; expanded OwnerRez booking/rate/message API connection. None should be faked via optional add-ons or just text labels.
-- **Draft issue:** Creeks Edge remains a draft. It has photos and holiday overrides but no regular nightly rates or calendar connection; do not force-publish.
+The GitHub integration had returned 403 on writes, and this environment did not have a complete repository checkout or dependencies. This archive therefore includes a hash-checked overlay installer rather than claiming a pushed commit.
 
-## Regression checklist
+1. Extract outside your repository. Run `python apply-overlay.py /path/to/Find-A-Place-Booking --check` first. On Windows, use `py -3 apply-overlay.py "C:\path\to\repo" --check`. Review any hash/anchor mismatch; do not force the patch. Then rerun without `--check` (or drag the repository folder onto `APPLY-OVERLAY.cmd`). The installer preflights all source and new files before writing.
+2. Run the project's actual `npm ci`, `npm run typecheck`, `npm run qa:build`, `npm run qa:webapp`, and `npm run build` in a clean staging checkout. Also run the worker's own test suite and verify the worker deployment. Local tests in this archive are supplemental, not replacements for the repository QA.
+3. Apply `supabase/pending/rental-configurations.sql` only to a disposable staging clone that matches the current function definitions. It is an explicitly reviewed SQL candidate (not an automatic timestamped migration). Run as database owner; preserve a backup. It is transactional, hash-pinned, and leaves the link/unlink privileges disabled. Use the Supabase CLI to create a migration once staging passes.
+4. Deploy the app and worker to staging, verify PostgREST schema visibility and all read routes, then run `enable-rental-configurations.sql` on staging. Run the fixture test and the multi-session/Stripe/calendar tests below. Do not enable production until all gates pass.
+5. After certification, production rollout order is database migration (disabled), app and worker deployment, smoke tests, then explicit activation. Run `disable-new-linking.sql` immediately if linking/unlinking must be stopped. It preserves existing linked availability. Do not remove memberships or roll back to a non-linked-aware application while groups exist without a reviewed migration plan.
 
-- An existing property's photos, rates, booking rules, calendar connections, payments and status stay unchanged.
-- Upload of a 15.8 MiB / 56.77 sec MP4 to an existing video property replaces the correct video record rather than creating a second row; if storage or database write fails, report error without losing the old video.
-- Admin content editor requires explicit review + confirmation; role checks still happen on the server.
-- Optional fee is selected by guests only, and host is never allowed to pass a security deposit as an optional add-on through this UI.
-- Weekday rules block new Saturday arrivals/departures for both Melissa properties.
-- Extra amenity labels appear after code rollout, matching the existing database catalog exactly.
+## Tests performed and remaining release gates
+
+See `VERIFICATION.txt` and the accompanying QA report for exact scope. Forty checks passed in the final local/synthetic test passes (5 installer/static, 9 mocked helper, 14 SQL readiness fixtures, 12 SQL overlap fixtures). The SQL fixture SELECTs were executed using PostgreSQL 17.6 without writing any production data. They test expressions with synthetic inputs, not installation of the migration or actual booking transactions. Three new TypeScript/TSX files passed transpilation syntax checks. The complete app and worker build, migration installation, RLS role execution, real provider calls, and simultaneous booking/payment tests remain unverified. This statement applied before the authorized staging branch was created; see the latest staging report for current status.
+
+Required staging tests:
+
+- `tests/rental-configurations-stage.sql`: use two empty, active primary DRAFT fixtures from one test host, after staging activation; it rolls back after checking link/idempotency, peer blocks, checkout boundaries, search/guest/host reads, overlap rejection, cancellation and restricted unlink.
+- Two independent sessions on published test fixtures: opposite-direction simultaneous checkout holds, hold vs owner block, import vs checkout, payment confirmation vs import, hold restoration, expiry cleanup, booking changes and cancellation/refund. Exactly one overlapping internal booking may succeed. Exercise retry and rollback behavior, including SQLSTATE 55P03, test Stripe mode only. Verify no captured payment is left without a confirmed reservation or the existing reconciliation process.
+- Verify old unlinked booking/checkout, payment, tax, payout, partner status, host calendars, ResNexus account sync, iCal and ThinkReservations flows. Test missing RPC, missing view, stale schema cache, permission failure, and healthy old app before activation. Compare dates and search results on representative existing listings. Test search performance and shared-view row counts.
+- Verify RLS for owner, manager, unauthorized authenticated user, anonymous, and service role; no cross-organization linking, no raw external calendar secrets or guest data in public results. Run Supabase security advisors on staging.
+- Exercise existing live listing plus draft, adding a third, unsupported integration refusal, safe unlink, publication and resumption guards, worker contention retries, external import reconciliation, and provider-specific vs general iCal exports. Do not assert support for other PMS/iCal imports until sibling live-refresh is implemented.
+- Use the real host desktop/mobile editor and guest calendar/checkout. Confirm rates, photos, separate taxes and existing reservation IDs remain intact.
+
+## Whitetail setup
+
+Read-only production check on December 11: existing 12-person listing PUBLISHED, PMS, ResNexus BROWSER_WORKER healthy (last success 06:26:26 UTC); new 4-person listing DRAFT, calendar preference UNSET, no connection. Existing account advertises three resources: master Crystal Ridge, WITH BUNKROOM, WITHOUT Bunkroom. Verify which resource contains each external reservation and whether ResNexus enforces mutual exclusivity. The two listings may be linked after staging certification; then map each configuration to its correct resource and verify the union of all external reservations. If the third external resource is independently bookable and not reflected by the two mappings, v2 cannot cover it automatically; the resource mapping/worker design must be extended before using the feature for Whitetail. The connector is read-only for ResNexus imports; verify outbound iCal behavior independently. Do not invent a new booking resource or copy tax certification. The new listing still needs its tax certification and other publication gates.
