@@ -226,9 +226,9 @@ export default async function ResNexusIntegrationPage({
                         Map ResNexus cabins to Find A Place
                       </h3>
                       <p className="muted">
-                        Each ResNexus room/cabin can map to one Find A Place
-                        property. Leave a property as Not mapped if it is not
-                        managed by this ResNexus account.
+                        Map each configuration to its matching ResNexus resource.
+                        For listings that share physical space, link them in the
+                        property editor first. Leave unrelated listings as Not mapped.
                       </p>
 
                       <form

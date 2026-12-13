@@ -265,13 +265,21 @@ export async function POST(request: NextRequest) {
         processorFeeActualCents = chargeProcessorFee(charge);
       }
 
-      const { error } = await admin.rpc("confirm_reservation_payment", {
+      const confirmationArgs = {
         target_reservation_id: reservationId,
         target_payment_id: paymentId,
         target_provider_payment_id: intent.id,
         target_provider_charge_id: chargeId || null,
         target_processor_fee_actual_cents: processorFeeActualCents,
-      });
+      };
+      let { error } = await admin.rpc("confirm_reservation_payment", confirmationArgs);
+      // No Stripe charge is created here. The SQL transaction was rolled
+      // back on this exact lock rejection; retry the idempotent confirmation.
+      for (const delay of [250, 500, 1000]) {
+        if (error?.code !== "55P03" || !error.message.includes("A linked calendar is being updated")) break;
+        await new Promise(resolve=>setTimeout(resolve,delay));
+        ({ error } = await admin.rpc("confirm_reservation_payment", confirmationArgs));
+      }
 
       if (error) throw error;
 

@@ -11,6 +11,7 @@ import { NearbyExperiencesManager } from "@/components/NearbyExperiencesManager"
 import { PropertyEditor } from "@/components/PropertyEditor";
 import { PropertyPolicyDocument } from "@/components/PropertyPolicyDocument";
 import { PropertyPublicationControl } from "@/components/PropertyPublicationControl";
+import { RentalConfigurationsPanel } from "@/components/RentalConfigurationsPanel";
 import { PropertyVideoManager } from "@/components/PropertyVideoManager";
 import { getCurrentPropertyPolicyDocument } from "@/lib/host/policy-documents";
 import { getHostPropertyBySlug } from "@/lib/host/properties";
@@ -36,6 +37,8 @@ export default async function ManagePropertyPage({
     marketplace?: string;
     marketplace_error?: string;
     checkout_tasks?: string;
+    configuration?: string;
+    configuration_error?: string;
   }>;
 }) {
   const [{ slug }, query] = await Promise.all([params, searchParams]);
@@ -182,6 +185,8 @@ export default async function ManagePropertyPage({
           },
         }}
       />
+
+      {editable ? <RentalConfigurationsPanel unitId={property.unitId} propertyId={property.propertyId} slug={property.form.slug} saved={query.configuration} error={query.configuration_error} /> : null}
 
       <PropertyVideoManager
         key={property.propertyId}

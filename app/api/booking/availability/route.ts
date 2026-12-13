@@ -1,3 +1,4 @@
+import { configurationMembers, missingConfigurationFunction } from "@/lib/calendar/rental-configurations";
 import { NextRequest, NextResponse } from "next/server";
 
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -158,15 +159,16 @@ export async function GET(request: NextRequest) {
       { data: stayRuleRows, error: stayRuleError },
       { data: bookingDays, error: bookingDayError },
     ] = await Promise.all([
-      admin
-        .from("availability_blocks")
-        .select("start_date,end_date,block_type,expires_at")
-        .eq("unit_id", unitId)
-        .eq("state", "ACTIVE")
-        .lt("start_date", to)
-        .gt("end_date", from)
-        .order("start_date", { ascending: true })
-        .limit(5000),
+      (async () => {
+        const shared = await admin.rpc("service_rental_configuration_ranges", {target_unit_id: unitId, date_from: from, date_to: to});
+        if (!shared.error) return shared;
+        // Preserve the existing single-unit read only if membership is verified absent.
+        try {
+          const membership = await configurationMembers(admin, [unitId]);
+          if (membership.linked.has(unitId) || (membership.absent && !missingConfigurationFunction(shared.error))) return shared;
+        } catch { return shared; }
+        return admin.from("availability_blocks").select("start_date,end_date,block_type,expires_at").eq("unit_id",unitId).eq("state","ACTIVE").lt("start_date",to).gt("end_date",from).order("start_date",{ascending:true}).limit(5000);
+      })(),
       admin
         .from("unit_stay_rules")
         .select(
@@ -221,7 +223,7 @@ export async function GET(request: NextRequest) {
 
     const now = Date.now();
 
-    const blockedRanges = (rows ?? [])
+    const blockedRanges = ((rows ?? []) as Array<{start_date: string; end_date: string; block_type: string; expires_at: string | null}>)
       .filter((row) => {
         if (row.block_type !== "INTERNAL_HOLD") return true;
         if (!row.expires_at) return true;

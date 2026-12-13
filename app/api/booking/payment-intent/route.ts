@@ -1,3 +1,4 @@
+import { configurationMembers, missingConfigurationRelation } from "@/lib/calendar/rental-configurations";
 import { NextRequest, NextResponse } from "next/server";
 
 import { reservationVerificationReadiness } from "@/lib/bookings/guest-verification";
@@ -285,13 +286,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { data: liveBlocks, error: liveBlockError } = await admin
-      .from("availability_blocks")
-      .select("block_type,reservation_id,expires_at")
-      .eq("unit_id", reservation.unit_id)
-      .eq("state", "ACTIVE")
-      .lt("start_date", reservation.check_out)
-      .gt("end_date", reservation.check_in);
+    // Check sibling blocks before making a payment intent, not only in the webhook.
+    const { data: liveBlocks, error: liveBlockError } = await (async () => {
+      const shared=await admin.from("rental_configuration_availability").select("block_type,reservation_id,expires_at").eq("unit_id",reservation.unit_id).eq("state","ACTIVE").lt("start_date",reservation.check_out).gt("end_date",reservation.check_in);
+      if(!shared.error) return shared;
+      try {
+        const membership=await configurationMembers(admin,[reservation.unit_id]);
+        if(membership.linked.has(reservation.unit_id)||(membership.absent&&!missingConfigurationRelation(shared.error))) return shared;
+      } catch { return shared; }
+      return admin.from("availability_blocks").select("block_type,reservation_id,expires_at").eq("unit_id",reservation.unit_id).eq("state","ACTIVE").lt("start_date",reservation.check_out).gt("end_date",reservation.check_in);
+    })();
 
     if (liveBlockError) {
       throw new Error(

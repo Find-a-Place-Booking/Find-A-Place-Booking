@@ -278,19 +278,24 @@ async function processAccount(account) {
       );
     }
 
-    const { data, error } = await supabase.rpc(
-      "service_apply_resnexus_browser_account_sync",
-      {
-        target_account_id: account.browser_account_id,
-        source_blocks: snapshot.blocks,
-        resource_catalog: snapshot.resources,
-        sync_window_start: snapshot.windowStart,
-        sync_window_end: snapshot.windowEnd,
-        encrypted_session: sessionCiphertext,
-        worker_id: workerId,
-        run_diagnostic: snapshot.diagnostic,
-      },
-    );
+    const syncArgs = {
+      target_account_id: account.browser_account_id,
+      source_blocks: snapshot.blocks,
+      resource_catalog: snapshot.resources,
+      sync_window_start: snapshot.windowStart,
+      sync_window_end: snapshot.windowEnd,
+      encrypted_session: sessionCiphertext,
+      worker_id: workerId,
+      run_diagnostic: snapshot.diagnostic,
+    };
+    let { data, error } = await supabase.rpc("service_apply_resnexus_browser_account_sync", syncArgs);
+    // Retry only a known, rolled-back linked-inventory lock rejection. Never
+    // retry an ambiguous network failure or a failed external login.
+    for (const delay of [250, 500, 1000]) {
+      if (error?.code !== "55P03" || !error.message.includes("A linked calendar is being updated")) break;
+      await new Promise(resolve=>setTimeout(resolve,delay));
+      ({ data, error } = await supabase.rpc("service_apply_resnexus_browser_account_sync", syncArgs));
+    }
 
     if (error) throw new Error(error.message);
 

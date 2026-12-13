@@ -1,3 +1,4 @@
+import { configurationMembers, missingConfigurationFunction } from "@/lib/calendar/rental-configurations";
 import { redirect } from "next/navigation";
 
 import type { NearbyExperiencePreview, Property } from "@/data/catalog";
@@ -368,28 +369,30 @@ export async function getPublishedProperties(
 
   if (validDateRange && allRows.length) {
     const admin = createAdminClient();
-    const { data: blocks, error: blockError } = await admin
-      .from("availability_blocks")
-      .select("unit_id,block_type,expires_at")
-      .in("unit_id", allRows.map((row) => row.unit_id))
-      .eq("state", "ACTIVE")
-      .lt("start_date", options.checkOut!)
-      .gt("end_date", options.checkIn!);
-
-    if (blockError) {
+    const { data: blocks, error: blockError } = await admin.rpc("service_rental_configuration_blocked_units", {
+      target_unit_ids: allRows.map((row) => row.unit_id), date_from: options.checkIn!, date_to: options.checkOut!,
+    });
+    if (blockError || !Array.isArray(blocks)) {
       console.error("[getPublishedProperties] availability filter failed", blockError);
+      try {
+        const membership = await configurationMembers(admin, allRows.map(row=>row.unit_id));
+        if (membership.absent && !missingConfigurationFunction(blockError)) throw new Error("Shared calendar status unavailable");
+        // Never display linked inventory with unverified dates. Keep legacy
+        // filtering for the other listings, including pre-migration deployment.
+        allRows=allRows.filter(row=>!membership.linked.has(row.unit_id));
+        if(allRows.length) {
+          const legacy=await admin.from("availability_blocks").select("unit_id,block_type,expires_at").in("unit_id",allRows.map(row=>row.unit_id)).eq("state","ACTIVE").lt("start_date",options.checkOut!).gt("end_date",options.checkIn!);
+          if(legacy.error) throw new Error("Legacy availability unavailable");
+          const now=Date.now();
+          const blocked=new Set((legacy.data??[]).filter(b=>b.block_type!=="INTERNAL_HOLD"||!b.expires_at||new Date(b.expires_at).getTime()>now).map(b=>b.unit_id));
+          allRows=allRows.filter(row=>!blocked.has(row.unit_id));
+        }
+      } catch (fallbackError) {
+        console.error("[getPublishedProperties] safe availability fallback failed", fallbackError);
+        allRows=[];
+      }
     } else {
-      const now = Date.now();
-      const blockedUnits = new Set(
-        (blocks ?? [])
-          .filter(
-            (block) =>
-              block.block_type !== "INTERNAL_HOLD" ||
-              !block.expires_at ||
-              new Date(block.expires_at).getTime() > now,
-          )
-          .map((block) => block.unit_id),
-      );
+      const blockedUnits = new Set<string>(blocks as string[]);
       allRows = allRows.filter((row) => !blockedUnits.has(row.unit_id));
     }
   }

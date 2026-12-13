@@ -131,6 +131,7 @@ function blockLabel(
   block: AvailabilityBlockRecord,
   connections: Map<string, CalendarConnectionRecord>,
 ) {
+  if (block.source_unit_id && block.source_unit_id !== block.unit_id) return "Linked configuration · " + (block.block_type === "OWNER_BLOCK" ? "Manual block" : block.block_type === "INTERNAL_RESERVATION" ? "Reservation" : block.block_type === "INTERNAL_HOLD" ? "Checkout hold" : "External calendar");
   if (block.block_type === "OWNER_BLOCK") {
     return block.label || "Manual block";
   }
@@ -518,7 +519,7 @@ export function HostCalendarBoard({
                               <input
                                 type="hidden"
                                 name="unitId"
-                                value={unitId}
+                                value={block.source_unit_id || unitId}
                               />
                               <input
                                 type="hidden"

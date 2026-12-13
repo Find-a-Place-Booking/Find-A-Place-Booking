@@ -1,3 +1,5 @@
+import { configurationMembers, missingConfigurationRelation } from "@/lib/calendar/rental-configurations";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { redirect } from "next/navigation";
 
 import { getManagedOrganizations } from "@/lib/host/properties";
@@ -50,6 +52,7 @@ export type CalendarReservationSummary = {
 export type AvailabilityBlockRecord = {
   id: string;
   unit_id: string;
+  source_unit_id?: string;
   connection_id: string | null;
   reservation_id: string | null;
   reservation?: CalendarReservationSummary | null;
@@ -448,14 +451,15 @@ export async function getCalendarWorkspace(input: { unitId?: string; month?: str
       .eq("unit_id", selected.unitId)
       .eq("is_active", true)
       .order("created_at", { ascending: true }),
-    supabase
-      .from("availability_blocks")
-      .select("id,unit_id,connection_id,reservation_id,block_type,state,start_date,end_date,label,expires_at,updated_at")
-      .eq("unit_id", selected.unitId)
-      .eq("state", "ACTIVE")
-      .lt("start_date", window.gridEndExclusive)
-      .gt("end_date", window.gridStart)
-      .order("start_date", { ascending: true }),
+    (async () => {
+      const shared=await supabase.from("rental_configuration_availability").select("id,unit_id,source_unit_id,connection_id,reservation_id,block_type,state,start_date,end_date,label,expires_at,updated_at").eq("unit_id",selected.unitId).eq("state","ACTIVE").lt("start_date",window.gridEndExclusive).gt("end_date",window.gridStart).order("start_date",{ascending:true});
+      if(!shared.error) return shared;
+      try {
+        const membership=await configurationMembers(supabase,[selected.unitId],createAdminClient());
+        if(membership.linked.has(selected.unitId)||(membership.absent&&!missingConfigurationRelation(shared.error))) return shared;
+      } catch { return shared; }
+      return supabase.from("availability_blocks").select("id,unit_id,connection_id,reservation_id,block_type,state,start_date,end_date,label,expires_at,updated_at").eq("unit_id",selected.unitId).eq("state","ACTIVE").lt("start_date",window.gridEndExclusive).gt("end_date",window.gridStart).order("start_date",{ascending:true});
+    })(),
     supabase
       .from("calendar_export_tokens")
       .select("id,unit_id,exclude_connection_id,token,is_active,rotated_at,created_at")

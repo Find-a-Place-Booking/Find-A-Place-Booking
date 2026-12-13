@@ -144,13 +144,11 @@ export default async function CalendarPage({
         connection.connection_kind === "BROWSER_WORKER",
     ) ?? null;
 
-  const resNexusSafetyRanges = resNexusConnection
-    ? await getResNexusSafetyRangesForHostCalendar({
-        unitId: selected.unitId,
-        startDate: workspace.gridStart,
-        endDate: workspace.gridEndExclusive,
-      })
-    : [];
+  const resNexusSafetyRanges = await getResNexusSafetyRangesForHostCalendar({
+    unitId: selected.unitId,
+    startDate: workspace.gridStart,
+    endDate: workspace.gridEndExclusive,
+  });
 
   const resNexusSafetyBlocks = resNexusSafetyRanges.flatMap(
     (range, index) => {
