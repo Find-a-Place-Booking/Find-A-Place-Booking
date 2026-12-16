@@ -16,12 +16,15 @@ const links: MobileLink[] = [
   ["Reservations", "/admin/reservations", "reservations"],
   ["Booking health", "/admin/booking-health", "booking-health"],
   ["Email delivery", "/admin/notification-health", "notification-health", ["SUPER_ADMIN", "OPERATIONS_ADMIN"]],
+  ["Host reminders", "/admin/onboarding-reminders", "onboarding-reminders", ["SUPER_ADMIN", "OPERATIONS_ADMIN"]],
   ["Reports", "/admin/reports", "reports"],
   ["Property taxes", "/admin/taxes", "taxes", ["SUPER_ADMIN", "FINANCE_ADMIN"]],
   ["Site content", "/admin/content", "content", ["SUPER_ADMIN", "OPERATIONS_ADMIN"]],
   ["Christmas campaign", "/admin/campaigns/horsehead-toys-for-tots", "campaigns", ["SUPER_ADMIN", "OPERATIONS_ADMIN"]],
   ["Host app access", "/admin/host-app", "host-app", ["SUPER_ADMIN", "PARTNER_ADMIN"]],
   ["Activity log", "/admin/audit", "audit"],
+  ["Operations manual", "/admin/manual", "manual"],
+  ["Technical manual", "/admin/technical-manual", "technical-manual", ["SUPER_ADMIN", "OPERATIONS_ADMIN"]],
 ];
 
 export function AdminMobileNav({ active, roles }: { active: string; roles: AdminRole[] }) {

@@ -8,6 +8,7 @@
     { "path": "/api/cron/booking-recovery", "schedule": "12,27,42,57 * * * *" },
     { "path": "/api/cron/refunds", "schedule": "10,25,40,55 * * * *" },
     { "path": "/api/cron/host-mobile-billing", "schedule": "0 * * * *" },
-    { "path": "/api/cron/indexnow", "schedule": "43 8 * * *" }
+    { "path": "/api/cron/indexnow", "schedule": "43 8 * * *" },
+    { "path": "/api/cron/onboarding-reminders", "schedule": "30 15 * * *" }
   ]
 }
