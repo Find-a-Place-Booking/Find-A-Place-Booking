@@ -43,6 +43,12 @@ export async function PropertyVideoManager({
       code: error.code,
       message: error.message,
     });
+    return (
+      <section className="panel" id="property-video" role="alert">
+        <h2>Property video</h2>
+        <p>We couldn't check your saved video. Reload this page before uploading again.</p>
+      </section>
+    );
   } else if (data) {
     const { data: signed, error: signedError } = await supabase.storage
       .from("property-videos")

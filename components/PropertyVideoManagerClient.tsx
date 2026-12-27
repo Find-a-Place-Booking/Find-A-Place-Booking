@@ -45,16 +45,30 @@ export function PropertyVideoManagerClient({ organizationId, propertyId, unitId,
   const [message, setMessage] = useState(initialVideo ? "Property video is connected to this listing." : "Add an optional short property video.");
   const [tone, setTone] = useState<"normal" | "error" | "saved">(initialVideo ? "saved" : "normal");
 
-  async function refreshPreview(storagePath: string) {
+  const retriedPath = useRef<string | null>(null);
+  const [previewVersion, setPreviewVersion] = useState(0);
+  const [previewNotice, setPreviewNotice] = useState("");
+  const previewRequest = useRef(0);
+
+  async function refreshPreview(storagePath: string, automatic = false) {
+    if (locked.current) return;
+    if (automatic && retriedPath.current === storagePath) {
+      setPreviewNotice("Your video is saved. This browser couldn't play the preview. Try Refresh preview or another browser.");
+      return;
+    }
+    retriedPath.current = storagePath;
+    const request = ++previewRequest.current;
+    setPreviewNotice("Refreshing preview…");
     try {
       const { data, error } = await createClient().storage.from("property-videos").createSignedUrl(storagePath, 3600);
       if (error || !data?.signedUrl) throw error || new Error("No preview URL returned.");
+      if (request !== previewRequest.current) return;
       setVideo(current => current?.storagePath === storagePath ? { ...current, signedUrl: data.signedUrl } : current);
-      setTone("saved");
-      setMessage("Video preview refreshed.");
+      setPreviewVersion(value => value + 1);
+      setPreviewNotice("");
     } catch {
-      setTone("error");
-      setMessage("Video is saved, but its preview couldn't load. Refresh this page and try again.");
+      if (request === previewRequest.current)
+        setPreviewNotice("Your video is saved. Use Refresh preview to try loading it again.");
     }
   }
 
@@ -65,6 +79,8 @@ export function PropertyVideoManagerClient({ organizationId, propertyId, unitId,
     if (validation || !contentType) {
       setTone("error"); setMessage(validation || "Choose an MP4 or WebM video."); return;
     }
+    ++previewRequest.current;
+    setPreviewNotice("");
     locked.current = true;
     setBusy(true);
     setProgress(null);
@@ -186,6 +202,8 @@ export function PropertyVideoManagerClient({ organizationId, propertyId, unitId,
       const { data, error } = await supabase.from("property_videos").delete().eq("id", video.id).eq("unit_id", unitId).eq("storage_path", video.storagePath).select("id").maybeSingle();
       if (error || !data) throw error || new Error("The saved video changed. Refresh before removing it.");
       const oldPath = video.storagePath;
+      ++previewRequest.current;
+      setPreviewNotice("");
       setVideo(null); setTone("saved"); setMessage("Property video removed. Your photos are unchanged.");
       router.refresh();
       try {
@@ -197,14 +215,14 @@ export function PropertyVideoManagerClient({ organizationId, propertyId, unitId,
   }
 
   return (
-    <section className={`panel ${styles.panel}`}>
+    <section id="property-video" style={{ scrollMarginTop: "7rem" }} className={`panel ${styles.panel}`}>
       <div className={styles.heading}>
         <div>
           <p className="eyebrow dark">Property media</p>
           <h2>Property video</h2>
           <p>Add one short video guests can watch on the listing. You can make it the main media while keeping the first photo as the fallback for search and sharing.</p>
         </div>
-        <span className={styles.optional}>Optional</span>
+        <span className={styles.optional}>{video ? "✓ Video saved" : "Optional"}</span>
       </div>
       <div className={`${styles.message} ${tone === "error" ? styles.error : tone === "saved" ? styles.saved : ""}`} role={tone === "error" ? "alert" : "status"} aria-live="polite">
         {message}
@@ -213,9 +231,14 @@ export function PropertyVideoManagerClient({ organizationId, propertyId, unitId,
       {video ? (
         <div className={styles.current}>
           <div className={styles.preview}>
-            {video.signedUrl ? <video src={video.signedUrl} controls playsInline preload="metadata" aria-label={`${propertyName} property video`} /> : <div className={styles.missing}>Preview unavailable. Use Refresh preview.</div>}
+            {video.signedUrl ? <video key={video.storagePath + previewVersion}
+              onError={() => void refreshPreview(video.storagePath, true)}
+              onPlaying={() => { retriedPath.current = null; setPreviewNotice(""); }}
+              src={video.signedUrl} controls playsInline preload="metadata" aria-label={`${propertyName} property video`} /> : <div className={styles.missing}>Preview unavailable. Use Refresh preview.</div>}
           </div>
           <div className={styles.details}>
+            {previewNotice && <p role="status">{previewNotice}</p>}
+            <strong>{video.isPrimary ? "Main video" : "Saved video"}</strong>
             <strong>{video.originalName || "Property video"}</strong>
             <span>{fileSizeLabel(video.sizeBytes)}{video.durationSeconds ? ` · ${Math.round(video.durationSeconds)} sec` : ""}</span>
             <label className={styles.primaryToggle}>
