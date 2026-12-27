@@ -50,14 +50,32 @@ export default async function PropertiesPage({
 
   const supabase = await createClient();
   const propertyIds = properties.map((property) => property.id);
+  const videos = new Map<string, { main: boolean; seconds: number }>();
   const cancellationByProperty = new Map<string, string>();
 
   if (propertyIds.length) {
     const { data: units } = await supabase
       .from("property_units")
-      .select("property_id,cancellation_policy")
+      .select("id,property_id,cancellation_policy")
       .in("property_id", propertyIds)
       .eq("is_primary", true);
+
+    if (units?.length) {
+      const owners = new Map<string, string>();
+      for (const unit of units) owners.set(unit.id, unit.property_id);
+      const { data: rows, error } = await supabase
+        .from("property_videos")
+        .select("unit_id,is_primary,duration_seconds")
+        .in("unit_id", Array.from(owners.keys()));
+      if (error) console.warn("Host video summary unavailable", error.code);
+      for (const row of rows ?? []) {
+        const propertyId = owners.get(row.unit_id);
+        if (propertyId) videos.set(propertyId, {
+          main: Boolean(row.is_primary),
+          seconds: Math.round(Number(row.duration_seconds) || 0),
+        });
+      }
+    }
 
     for (const unit of units ?? []) {
       cancellationByProperty.set(
@@ -175,6 +193,7 @@ export default async function PropertiesPage({
         {properties.length ? (
           <div className={styles.list}>
             {properties.map((property) => {
+              const video = videos.get(property.id);
               const isLive = property.status === "PUBLISHED";
               const isPaused = property.status === "PAUSED";
 
@@ -214,6 +233,12 @@ export default async function PropertiesPage({
                           .filter(Boolean)
                           .join(" · ") || "Location not complete"}
                       </span>
+                      {video && (
+                        <small style={{ color: "#11634e", fontWeight: 700, whiteSpace: "normal" }}>
+                          ✓ Video saved{video.seconds ? " · " + video.seconds + " sec" : ""}
+                          {video.main ? " · Main media" : ""}
+                        </small>
+                      )}
                       <small
                         className={
                           isLive
@@ -252,6 +277,14 @@ export default async function PropertiesPage({
                   </div>
 
                   <div className={styles.actions}>
+                    {video && (
+                      <Link className={styles.edit}
+                        prefetch={false}
+                        href={`/host/properties/${property.slug}#property-video`}
+                        aria-label={`Preview video for ${property.name}`}>
+                        Preview video
+                      </Link>
+                    )}
                     {isLive ? (
                       <form action={setPropertyMarketplaceVisibility}>
                         <input
