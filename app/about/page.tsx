@@ -158,17 +158,6 @@ const teamMemberDefaults: TeamMember[] = [
     bio:
       "Ricky and Tiffany together make Ozarks Uncovered. Based over in the heart of the Missouri Ozarks, their passion is uncovering and sharing the incredible rugged beauty of the region.",
   },
-  {
-    contentKey: "about.team.mccarley",
-    name: "McCarley",
-    subtitle: '"McCarley Explores"',
-    image: "/about/team/mccarley.webp",
-    imageAlt: "McCarley from McCarley Explores",
-    href: "https://www.tiktok.com/@mccarley.explores?_r=1&_t=ZP-99P98pNC8qt",
-    linkLabel: "TikTok",
-    bio:
-      'McCarley is a Huntsville, Alabama based content creator with a love for road trips and finding places that make you say, "How did I not know this was here?"',
-  },
 ];
 
 const historyDefaults = [
@@ -179,7 +168,6 @@ const historyDefaults = [
   'In February 2025, Hilary with "Explore MO*AR" joined the Find A Place Team.',
   'In May 2026, Lobo with the Arkansas Outdoors page joined the Find A Place Team.',
   'In July 2026, Ozarks Uncovered joined the Find A Place Team.',
-  'In September, McCarley Norway joined the Find A Place Team.',
 ];
 
 const pageDefaults = {
